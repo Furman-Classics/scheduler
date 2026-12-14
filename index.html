@@ -455,7 +455,7 @@ function settings(){
   +group('Busy days',row('Consecutive classes',input('busy',u.busy,'number','min="2"'),'Flag a day with this many classes in a row')+row('Maximum break',input('gap',u.gap,'number','min="0"'),'Minutes between classes that still count as in a row'))+'</div>'
   +group('Rotations','<p class="hint">For each level, group suggested course numbers by year. Separate years with a semicolon.</p>'+u.titles.map((v,i)=>row('CLS '+(i+1)+'XX rotation',input('titles'+i,v,'text'),'',true)).join(''),'rotations')
   +'</div><div class="formfoot"><button>Save suggestions</button></div></form>');
- const backup=section('Schedule backup',cloud?'Changes save online automatically. A backup is a copy of all schedules, settings, and history for your own records.':'Changes save in this browser. A backup carries all schedules, settings, and history to another computer.','<div class="actions"><button id="backup">Download backup</button><label class="button">Restore backup<input type="file" id="restore" accept=".json" hidden></label></div>');
+ const backup=section('Schedule backup',cloud?'Changes are saved online when you choose Save. A backup is a copy of all schedules, settings, and history for your own records.':'Changes save in this browser. A backup carries all schedules, settings, and history to another computer.','<div class="actions"><button id="backup">Download backup</button><label class="button">Restore backup<input type="file" id="restore" accept=".json" hidden></label></div>');
  return '<div class="settingspage"><h1>Settings</h1>'+lists+loads+rules+backup+'</div>';
 }
 function weekly(rows,p){let assigned=rows.map(r=>({r,m:meeting(r.time)})).filter(x=>x.m),start=Math.floor(Math.min(510,...assigned.map(x=>x.m.a))/60)*60,end=Math.ceil(Math.max(960,...assigned.map(x=>x.m.b))/60)*60,scale=Math.min(.76,445/(end-start)),height=(end-start)*scale;
@@ -574,7 +574,8 @@ const forget=()=>keyStore('readwrite',s=>s.delete(slot)).catch(()=>{});
 
 function status(text,retry){const s=el('#cloudstatus');s.textContent=text;s.classList.toggle('problem',!!retry);if(retry){const b=document.createElement('button');b.textContent='Try again';b.onclick=()=>{clearTimeout(timer);push()};s.append(b)}}
 const dirty=()=>latest!==synced;
-function changed(text){latest=text;if(blocked)return;clearTimeout(timer);if(!dirty()){if(!saving)status('Saved');return}status('Saving…');timer=setTimeout(push,1000)}
+function unsaved(){const s=el('#cloudstatus');s.textContent='Unsaved changes ';s.classList.add('problem');const b=document.createElement('button');b.textContent='Save';b.onclick=()=>push();s.append(b)}
+function changed(text){latest=text;if(blocked)return;clearTimeout(timer);if(!dirty()){if(!saving)status('Saved');return}unsaved()}
 async function push(){
  if(saving||blocked||!dirty())return;
  saving=true;status('Saving…');
@@ -591,9 +592,9 @@ async function push(){
   }
   synced=sending;
   status('Saved');
- }catch(e){status('Not saved. '+e.message,true);clearTimeout(timer);timer=setTimeout(push,30000)}
+ }catch(e){status('Not saved. '+e.message,true)}
  finally{saving=false}
- if(synced===sending&&dirty())changed(latest);
+ if(synced===sending&&dirty())unsaved();
 }
 function conflict(){
  blocked=true;status('Not saved');
@@ -615,9 +616,8 @@ async function lock(){
  leaving=true;await forget();location.reload();
 }
 window.addEventListener('beforeunload',e=>{if(app&&dirty()&&!leaving){e.preventDefault();e.returnValue=''}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty()){clearTimeout(timer);push()}}else refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 window.addEventListener('focus',refresh);
-window.addEventListener('online',()=>{if(dirty())push()});
 
 function start(now){
  sha=now.sha;synced=latest=now.text;
