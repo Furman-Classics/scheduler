@@ -1,0 +1,657 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Classics · Course scheduler</title>
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--bg:#f7f7f7;--surface:#f2f2f2;--hover:#ededed;--line:#d6d6d6;--line-strong:#c5c5c5;--text:#2b2b2b;--muted:#666;--accent:#464646;--accent-dark:#353535;--warn:#c98d38;--danger:#b35242;--error:#943f2d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px var(--font)}
+h1,h2,h3{font-weight:600}h1{font-size:21px;margin:0}h2{font-size:17px;margin:26px 0 12px}h3{font-size:15px;margin:12px 0}
+small{color:var(--muted)}
+summary{cursor:pointer;font-weight:600}
+
+/* Controls */
+button,input,select,textarea{font:inherit;color:inherit}
+button,.button,select,input,textarea{border:1px solid var(--line-strong);border-radius:6px;background:#fff;padding:7px 10px}
+button,.button,select{cursor:pointer}
+button:hover,.button:hover{background:var(--hover)}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent)}.primary:hover{background:var(--accent-dark)}
+.quiet{background:transparent;border-color:transparent;color:var(--muted)}.quiet:hover{background:var(--surface);color:var(--text)}
+.mini{background:transparent;border:0;color:#626262;padding:4px;font-size:12px}.mini:hover{background:#ffffffad}
+
+/* Header */
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 20px;min-height:52px;padding:6px 4vw;background:#fff;border-bottom:1px solid var(--line)}
+.brand{font-size:15px;font-weight:600;white-space:nowrap;border:0;background:none;padding:4px 0}.brand:hover{background:none}
+#yearcontrols{flex-wrap:nowrap;gap:4px}
+.hleft{display:flex;align-items:center;gap:12px}.hleft .menuwrap{margin-right:-8px}
+#viewcontrols,#viewcontrols .viewbar{display:contents}
+.menuwrap{position:relative}
+#menubtn{display:inline-grid;place-items:center;width:32px;height:32px;padding:0}#menubtn svg{width:16px;height:16px}
+#menu{position:absolute;left:0;top:calc(100% + 4px);z-index:20;min-width:170px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0000001f}
+#menu[hidden]{display:none}
+#menu button{display:block;width:100%;text-align:left;border:0;border-radius:5px;background:none;padding:7px 10px}
+#menu button:hover{background:var(--hover)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+#menu button[aria-current=page]{font-weight:600}
+.yeardel{display:inline-grid;place-items:center;width:30px;height:30px;padding:0}.yeardel svg{width:14px;height:14px}.yeardel:hover{color:var(--danger)}
+
+/* Layout */
+main{max-width:1690px;margin:auto;padding:32px 3.5vw 50px}
+.bar,.actions,.filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.bar{justify-content:space-between;margin-bottom:12px}
+.panel,.scroll{background:#fff;border:1px solid var(--line);border-radius:9px;overflow:auto}
+.panel{padding:14px 18px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;font-weight:600;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+
+/* Group colours */
+.grk{--band:#e3efdb;--band-head:#d3e6c7}.ltn{--band:#f2d9d3;--band-head:#eac8c0}.cls{--band:#deebf5;--band-head:#cbdfee}.other{--band:#faf0c8;--band-head:#f3e4a8}
+.grk,.ltn,.cls,.other{background:var(--band)}
+
+/* Schedule grid: Fall and Spring share row heights through subgrid */
+.semestergrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(9,auto);column-gap:14px;align-items:stretch}
+.semester{min-width:0;display:grid;grid-template-rows:subgrid;grid-row:span 9;row-gap:0;align-content:start}
+.semesterhead{display:flex;align-items:center;gap:8px;min-height:38px;padding:10px 12px 4px}
+.archived{padding:2px 7px;border-radius:5px;background:#ececec;color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+.archived.open{background:#f6e1dc;color:var(--danger)}
+.semester[data-locked] .alignedband{cursor:pointer;filter:saturate(.5)}
+.semester[data-locked] .alignedband:hover{filter:saturate(.8)}
+.semesterhead h2{font-size:18px;font-weight:650;letter-spacing:-.01em;margin:0;color:#1d1d1d}
+.annual{table-layout:fixed}
+.annual th,.annual td{vertical-align:middle}
+.annual thead th{padding:6px 12px;border-bottom:0}
+.annual tbody td{padding:3px 4px;border-bottom:1px solid #ffffff90}
+.annual td.plain{padding:7px 12px}
+.alignedband{border-top:1px solid #fff;padding-bottom:3px}
+.grouphead th{background:var(--band-head);padding:0 4px 0 10px;border-bottom:0;color:var(--text)}
+.groupbar{display:flex;align-items:center;min-height:30px}
+/* The whole bar is the group button that shows the trash icons and the add row */
+.groupbutton{flex:1;align-self:stretch;background:none;border:0;border-radius:0;padding:0 2px;font-size:12px;font-weight:600;letter-spacing:.02em;text-align:left}
+span.groupbutton{display:flex;align-items:center}
+.groupbutton:hover,.groupbutton[aria-expanded=true]{background:none;text-decoration:underline}
+.icon{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:#555}
+.icon svg{width:14px;height:14px;display:block}
+.icon:hover,.icon:focus-visible{background:#ffffffb8}
+/* Add row: shown at the bottom of a group while it is being edited */
+.addrow{cursor:pointer}
+.addrow td{color:color-mix(in srgb,var(--band-head) 45%,#000);background:color-mix(in srgb,var(--band) 50%,#fff);border-top:1px dashed color-mix(in srgb,var(--band-head) 70%,#000)}
+.addrow span{display:block;padding:6px 8px;font-size:13px}
+.addrow .icon{color:inherit}
+.addrow:hover td{background:color-mix(in srgb,var(--band) 25%,#fff);color:color-mix(in srgb,var(--band-head) 25%,#000)}
+/* Trash takes a darker shade of its row colour */
+.trash{color:color-mix(in srgb,var(--band-head) 45%,#000)}.trash:hover{color:color-mix(in srgb,var(--band-head) 25%,#000)}
+.editcell{display:flex;align-items:center;gap:2px}.editcell .cell{min-width:0}
+/* Grid dropdowns: arrow appears only on hover or focus; space for it is always reserved so text doesn't shift */
+.cell{width:100%;border:1px solid transparent;background:transparent no-repeat right 7px center/9px 6px;padding:5px 22px 5px 7px;border-radius:5px;font-size:13px;text-overflow:ellipsis;-webkit-appearance:none;appearance:none}
+.cell:hover,.cell:focus{border-color:#999;background-color:#ffffffaa;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6'%3E%3Cpath d='M1 1l3.5 3.5L8 1' fill='none' stroke='%23555' stroke-width='1.4'/%3E%3C/svg%3E")}
+.rowtools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:3px 0}
+.rowtools button{font-size:12px;padding:3px 6px}
+.rowfeedback{font-size:12px;line-height:1.4;padding:5px;background:#fff;border-left:3px solid #b85e40}
+.rowfeedback button{font-size:12px;padding:2px 5px}
+
+/* Teaching loads, review, alerts */
+.lower>h2{margin-top:56px}
+.faculty{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px}
+.faculty article{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+.faculty h3{margin:0}.faculty p{margin:7px 0}.faculty h4{margin:12px 0 4px}
+.alert{border-left:4px solid #a8a8a8;margin:7px 0;padding:5px 9px}
+.medium{border-color:var(--warn)}.high{border-color:var(--danger)}.accepted{opacity:.82}
+
+/* Forms, dialogs, settings */
+.filters{margin:12px 0}
+.filters label,dialog label{display:grid;gap:5px;font-size:12px;font-weight:600}
+.filters input,.filters select{max-width:220px}
+dialog{width:470px;max-width:min(650px,94vw);padding:24px;border:1px solid #bcbcbc;border-radius:12px;box-shadow:0 15px 65px #23232338}
+dialog::backdrop{background:#21212155}
+dialog.urgent{border-top:5px solid var(--danger)}dialog.urgent h2{color:var(--danger)}
+dialog.urgent::backdrop{background:#3a0d0566}
+.danger{background:var(--danger);border-color:var(--danger);color:#fff}.danger:hover{background:#8f3f32}
+dialog h2{margin-top:0}dialog label{margin:11px 0}
+dialog .actions{justify-content:flex-end;margin-top:18px}
+.settingspage{max-width:980px}
+.settingspage h1{margin-bottom:8px}
+.setsec{margin-top:28px}.setsec+.setsec{margin-top:56px}
+.setsec h2{margin:0 0 4px}
+.backupnote{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:-12px 0 20px;padding:8px 8px 8px 14px;background:#fdf6e7;border:1px solid #ecd9ad;border-radius:8px}.backupnote span{margin-right:auto}.backupnote button{padding:5px 10px}
+.hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.settings{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+.listpanel{display:flex;flex-direction:column;gap:10px;margin:0}
+.listpanel h3{margin:0}.listpanel h3 small{font-weight:400;margin-left:4px}
+.listpanel textarea{width:100%;height:240px;resize:vertical;font-size:13px;line-height:1.5}
+.listpanel button{align-self:flex-start}
+.rulesgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px}.rulesgrid .rotations{grid-column:1/-1}.rulesgrid>div>.setgroup+.setgroup{margin-top:18px}
+.setgroup h3{margin:0 0 2px;font-size:13px}
+.setgroup .hint{margin:4px 0 2px}
+.setrow{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:16px;padding:8px 0;font-size:14px}
+.setgroup .setrow{border-bottom:1px solid #ececec}.setgroup .setrow:last-child{border-bottom:0}
+.setrow.wide{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.setrow span{display:grid;gap:2px}.setrow small{font-size:12px}
+.setrow input{width:100%;padding:6px 8px}
+.loadgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));column-gap:32px}
+.loadgrid .setrow{grid-template-columns:minmax(0,1fr) 80px}
+.formfoot{margin-top:14px}
+.copytext{width:100%;height:160px;white-space:pre;font:12px monospace}
+.message{color:var(--error);white-space:pre-line}
+#notice{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:3;padding:12px 20px;border-radius:8px;background:#373737;color:#fff}
+#notice:empty{display:none}
+
+/* Weekly timetable and print pages */
+.weekly{display:grid;grid-template-columns:55px repeat(5,minmax(0,1fr));font-size:11px}
+.weekhead{text-align:center;font-weight:600;padding:5px}
+.day{position:relative;height:var(--height);border-left:1px solid #cacaca;background:repeating-linear-gradient(to bottom,#e0e0e0 0,#e0e0e0 1px,transparent 1px,transparent var(--hour))}
+.hour{position:absolute;right:4px;font-size:10px}
+.event{position:absolute;overflow:hidden;padding:2px;line-height:1.08;border:1px solid #adadad;border-radius:3px}
+.mine{border:2px solid #383838;font-weight:600;color:#252525}
+.printpage{background:#fff;padding:20px;margin:15px 0;border:1px solid var(--line)}
+.printpage h2{margin-top:0}.printpage h3{margin:8px 0}
+.printlist{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.printlist p{margin:5px 0}
+
+/* contain:size keeps the calendar from stretching the semester rows beside it.
+   Beside a list it starts on the first group row, level with the GRK bar. */
+.minical{min-width:0;grid-row:span 9;contain:size;min-height:540px}
+.termrow>.semester{grid-column:1}
+.minical.paired{grid-column:2;grid-row:3/span 7;min-height:470px;padding-top:1px}
+.termrow+.termrow{margin-top:22px}
+.calgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.calgrid .minical{contain:none;min-height:0}
+.viewbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 14px}
+.viewbar .seg{flex-wrap:wrap;justify-content:flex-end}
+.viewrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.switch{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:3px 2px;font-size:12px;color:var(--muted)}
+.switch:hover{background:none;color:var(--text)}
+.switch .track{position:relative;width:28px;height:16px;border-radius:999px;background:#cdcdcd;transition:background .15s}
+.switch .knob{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0000003d;transition:transform .15s}
+.switch[aria-checked=true]{color:var(--text)}
+.switch[aria-checked=true] .track{background:var(--text)}
+.switch[aria-checked=true] .knob{transform:translateX(12px)}
+.sw{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px;box-shadow:inset 0 0 0 1px #0000001f}
+/* In professor colours, group bars go transparent so their hues aren't mistaken for a person */
+.grouphead.neutral,.grouphead.neutral th{background:transparent}
+.mw-box.nobody,.mw-chip.nobody{outline:1px dashed #9a9a9a;outline-offset:-1px}
+/* Highlight: chosen person outlined in a dark shade of their group colour, everyone else faded */
+.hl{--hl:color-mix(in srgb,var(--band-head) 40%,#000)}
+.mw-box.hl,.mw-chip.hl{box-shadow:inset 0 0 0 2px var(--hl);z-index:1}
+tr.hl td{box-shadow:inset 0 2px 0 var(--hl),inset 0 -2px 0 var(--hl)}
+tr.hl td:first-child{box-shadow:inset 2px 0 0 var(--hl),inset 0 2px 0 var(--hl),inset 0 -2px 0 var(--hl)}
+tr.hl td:last-child{box-shadow:inset -2px 0 0 var(--hl),inset 0 2px 0 var(--hl),inset 0 -2px 0 var(--hl)}
+.mw-box.dim,.mw-chip.dim,tr.dim td{opacity:.3;filter:grayscale(1)}
+/* Row colour sits on the tr, so move it onto the cells of a faded row so it fades with them */
+tr.dim{background:none}tr.dim td{background:var(--band)}
+.mw-box,.mw-chip,.annual tbody td{transition:opacity .12s,filter .12s}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
+.seg button{border:0;border-radius:5px;background:transparent;padding:4px 10px;font-size:12px;color:var(--muted)}
+.seg button:hover{background:#ffffff99;color:var(--text)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--text);box-shadow:0 1px 2px #0000001f}
+.minical .semesterhead .hint{margin:0}
+.mw{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.mw-head,.mw-body,.mw-eve{display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr))}
+.mw-head div{padding:6px 4px;font-size:12px;font-weight:600;color:var(--muted);text-align:center;border-bottom:1px solid var(--line)}
+.mw-body{position:relative}
+.mw-hours{position:relative}
+.mw-hour{position:absolute;right:6px;transform:translateY(-50%);font-size:10px;color:var(--muted)}
+.mw-line{position:absolute;left:40px;right:0;border-top:1px solid #ededed}
+.mw-day{position:relative;border-left:1px solid #ededed}
+.mw-box,.mw-chip{overflow:hidden;padding:2px 4px;font-size:10.5px;line-height:1.2;color:var(--text)}
+.mw-box{position:absolute}
+.mw-box small,.mw-chip small{font-size:10px;color:#555}
+.mw-eve{border-top:1px dashed var(--line-strong)}
+.mw-evelabel{padding:5px 6px 5px 0;text-align:right;font-size:10px;color:var(--muted)}
+.mw-evecell{display:flex;flex-direction:column;gap:2px;padding:3px 1px;border-left:1px solid #ededed}
+.mw-note{margin:6px 2px 0}
+@media screen and (max-width:900px){.semestergrid{display:block}.semester{display:block;margin-bottom:14px}.minical{contain:none;min-height:0;margin-bottom:14px}.calgrid{grid-template-columns:1fr}.viewbar{justify-content:flex-start}#viewcontrols{margin-left:0}}
+@media (max-width:740px){.settings,.rulesgrid{grid-template-columns:1fr}header{padding:6px 10px}main{padding:32px 16px 16px}.bar{align-items:flex-start}}
+@page{size:landscape;margin:10mm}
+@media print{
+ html,body,main{background:#fff;padding:0;margin:0}
+ header,.noprint,#notice,dialog{display:none!important}
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .printpage{border:0;margin:0;padding:0;break-after:page}.printpage:last-child{break-after:auto}.printpage h2{font-size:21px}
+ .scroll{overflow:visible}.weekly{font-size:10px}
+ .semestergrid{column-gap:8px}.semester td{font-size:10px}
+}
+
+/* Online copy: password screen, save status, conflict dialog */
+body.locked header,body.locked main,body.locked #cloudstatus{display:none}
+#gate{width:340px;max-width:92vw;margin:18vh auto 0;padding:24px;background:#fff;border:1px solid var(--line);border-radius:12px}
+#gate h1{margin-bottom:16px}
+#gate label{display:grid;gap:5px;font-size:12px;font-weight:600}
+#gate label.check{display:flex;align-items:center;gap:7px;margin:12px 0 16px;font-weight:400}
+#gate button{width:100%}#gate button:disabled{opacity:.6}
+#gatemessage{margin:12px 0 0;color:var(--error)}#gatemessage:empty{display:none}
+#cloudstatus{position:fixed;left:12px;bottom:10px;z-index:3;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--muted);font-size:12px}
+#cloudstatus:empty{display:none}
+#cloudstatus.problem{color:var(--error);border-color:var(--error)}
+#cloudstatus button{margin-left:10px;padding:3px 8px;color:var(--text)}
+@media print{#cloudstatus{display:none}}
+</style><body class="locked"><form id="gate"><h1>Scheduler</h1><label>Password<input type="password" id="password" autocomplete="current-password" required autofocus></label><label class="check"><input type="checkbox" id="remember">Remember on this computer</label><button class="primary">Open</button><p id="gatemessage" role="alert"></p></form><div id="cloudstatus" role="status"></div><dialog id="cloudconflict"><h2>Someone else changed the schedule</h2><p>Their version was saved online before yours, so your latest change was not saved. Load their version to continue, then make your change again.</p><p>If you made several changes, download your version first so you can refer to it.</p><p class="message" id="conflicterror" role="alert"></p><div class="actions"><button type="button" id="conflictmine">Download my version</button><button type="button" id="conflictload" class="primary">Load their version</button></div></dialog>
+<header><div class="hleft"><div class="menuwrap"><button id="menubtn" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" title="Menu" aria-label="Menu"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><div id="menu" role="menu" hidden></div></div><button id="home" class="brand" title="Back to the schedule">Scheduler</button><div id="yearcontrols" class="actions"></div></div><div id="viewcontrols"></div></header><main id="app"></main><dialog id="dialog"></dialog><div id="notice" role="status"></div><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-add" viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.75 4.25h10.5M6.25 4.25V2.75h3.5v1.5M4 4.25l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6M6.75 6.75v4.5M9.25 6.75v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<script id="seed" type="application/json">null</script>
+<script id="appcode" type="text/plain">
+'use strict';
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), terms=['Fall','Spring'],groups=['GRK','LTN','CLS 1XX','CLS 2XX','CLS 3XX','CLS 401','Other'],days='MTWRF',dayNames=['Mon','Tue','Wed','Thu','Fri'],key='classics.scheduler.v1';
+// The online copy (built by online/build.py) sets schedulerCloud after the password is accepted; it then supplies
+// the schedule and takes the saves. Opened as a plain local file there is no cloud and browser storage is used.
+const cloud=window.schedulerCloud||null;
+const seed=JSON.parse($('#seed').textContent);let db,raw;
+try{raw=cloud?cloud.text:localStorage.getItem(key);db=raw?JSON.parse(raw):structuredClone(seed)}catch(e){$('#app').textContent='Saved schedule could not be opened. Check browser storage permissions.';throw e}
+let year=Number(Object.keys(db.years).sort().at(-1)),page='Schedule',filter={},recipient='Department',timer;
+const annual=()=>db.years[year],yr=y=>y+'–'+String(+y+1).slice(-2),id=()=>crypto.randomUUID(), opt=(v,label,current)=>'<option value="'+esc(v)+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(label)+'</option>';
+const options=(values,current,blank='Choose…')=>opt('',blank,current)+[...new Set([...values,...(current?[current]:[])])].map(v=>opt(v,v,current)).join('');
+const code=c=>(c||'').match(/^\S+ \d+/)?.[0]||c, level=c=>Number((c||'').match(/^CLS (\d)/)?.[1]||0), band=r=>r.group==='CLS'?(level(r.course)===4?'CLS 401':level(r.course)?'CLS '+level(r.course)+'XX':r.band||'CLS 1XX'):r.group;
+const tutorial=r=>/-TU\b/i.test(r.course||''), shortTime=t=>t?t.replace(/^\S+ /,''):'Time TBD', allPeople=()=>[...new Set([...db.people,...annual().rows.map(r=>r.person).filter(Boolean)])];
+function save(){if(cloud){raw=JSON.stringify(db);cloud.changed(raw);return true}try{if(localStorage.getItem(key)!==raw){reload();throw Error('Another window changed this schedule. Reopen your edit.')}let next=JSON.stringify(db),prev=raw;localStorage.setItem(key,next);raw=next;trackBackup(prev)}catch(e){db=raw?JSON.parse(raw):structuredClone(seed);render();alert('Could not save. '+e.message);return false}return true}
+// Backup reminder: any change to a year that isn't archived yet (created, edited or deleted) is remembered
+// until a backup is downloaded or restored; until then, closing or leaving the page asks first. If the person
+// chooses to stay, the page is still running afterwards, so a reminder bar offers the backup right there.
+const backupKey='classics.scheduler.unbacked';
+let unbacked=new Set((()=>{try{return cloud?[]:JSON.parse(localStorage.getItem(backupKey))||[]}catch{return []}})()),reloading=false,backupBar=false;
+// The page's own reloads (another window saved) shouldn't trigger the leave prompt
+const reload=()=>{reloading=true;location.reload()};
+window.addEventListener('beforeunload',e=>{if(unbacked.size&&!reloading){e.preventDefault();e.returnValue='';setTimeout(()=>{if(unbacked.size&&!backupBar){backupBar=true;render()}},200)}});
+function backupReminder(){
+ if(!unbacked.size||!backupBar)return '';
+ const ys=[...unbacked].filter(y=>db.years[y]).sort().map(yr);
+ const what=ys.length?ys.join(ys.length>2?', ':' and ').replace(/, ([^,]*)$/,', and $1')+(ys.length>1?' have':' has')+' changes':'Your schedule has changes';
+ return '<div class="backupnote noprint" role="status"><span>'+esc(what)+' that aren’t in a backup yet.</span><button id="backupnow" class="primary">Download backup</button><button id="backuplater" class="quiet">Dismiss</button></div>';
+}
+function setUnbacked(next){unbacked=new Set(next);if(!unbacked.size)backupBar=false;try{localStorage.setItem(backupKey,JSON.stringify([...unbacked]))}catch{}}
+function trackBackup(prev){const before=prev?JSON.parse(prev).years:{},changed=[...new Set([...Object.keys(before),...Object.keys(db.years)])].filter(y=>!yearArchived(y)&&JSON.stringify(before[y])!==JSON.stringify(db.years[y]));if(changed.length)setUnbacked([...unbacked,...changed])}
+function downloadBackup(){let link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));link.href=url;link.download='Classics-schedule-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);setUnbacked([]);render();note('Backup downloaded')}
+function note(s){$('#notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',3500)}
+function modal(title,body,submit,opts={}){const d=$('#dialog');d.className=opts.danger?'urgent':'';d.innerHTML='<form><h2>'+esc(title)+'</h2>'+body+'<p class="message" role="alert"></p><div class="actions"><button type="button" data-close>'+esc(opts.close||'Close')+'</button>'+(submit?'<button class="'+(opts.danger?'danger':'primary')+'">'+esc(opts.label||'Save')+'</button>':'')+'</div></form>';d.querySelector('[data-close]').onclick=()=>d.close();d.querySelector('form').onsubmit=e=>{e.preventDefault();if(!submit)return;try{submit(new FormData(e.target));d.close();render()}catch(err){d.querySelector('.message').textContent=err.message}};d.showModal()}
+function clock(s,evening=false){let [h,m]=s.split(':').map(Number);return (h+(h<8||evening&&h<12?12:0))*60+m}
+function meeting(t){let m=t?.match(/^(\S+) ([MTWRF]+) (\d{1,2}:\d{2})[-–](\d{1,2}:\d{2})$/);if(!m)return null;let a=clock(m[3],m[1].startsWith('X')),b=clock(m[4],m[1].startsWith('X'));if(b<=a)b+=720;return {days:m[2],a,b}}
+function overlap(x,y){if(x.term!==y.term)return '';let a=meeting(x.time),b=meeting(y.time);if(!a||!b||a.a>=b.b||b.a>=a.b)return '';return [...a.days].filter(d=>b.days.includes(d)).join('')}
+const fmt=m=>Math.floor(m/60)%12+':'+String(m%60).padStart(2,'0'),hour=m=>fmt(m).replace(/^0:/,'12:');
+function conflicts(rows){let out=[];rows.forEach((a,i)=>rows.slice(i+1).forEach(b=>{let d=overlap(a,b);if(!d)return;let same=a.person&&a.person===b.person,cls=a.group==='CLS'&&b.group==='CLS',adv=[a,b].every(r=>/^(GRK|LTN) 3/.test(r.course));let k=[a,b].map(r=>[r.id,r.course,r.time,r.person,r.term].join('|')).sort().join('~');let x=meeting(a.time),y=meeting(b.time);out.push({k,same,priority:same||cls?'high':adv?'medium':'',text:a.term+' · '+(a.course||a.group)+' / '+(b.course||b.group)+' · '+d+' '+hour(Math.max(x.a,y.a))+'–'+hour(Math.min(x.b,y.b))+(same?' · '+a.person+' double-booked':'')})}));return out}
+function busy(rows){let result=[];for(let t of terms){let by=new Map();for(let d of days){let chain=[],end=0;function flush(){if(chain.length>=yearRules().busy){let k=chain.map(r=>r.id).join();let desc=chain.map(r=>code(r.course)||r.group).join(', ');if(!by.has(k))by.set(k,{days:[],desc});by.get(k).days.push(dayNames[days.indexOf(d)])}}let items=rows.filter(r=>r.term===t&&meeting(r.time)?.days.includes(d)).sort((x,y)=>meeting(x.time).a-meeting(y.time).a);for(let r of items){let m=meeting(r.time);if(m.a-end>yearRules().gap){flush();chain=[]}chain.push(r);end=m.b}flush()}for(let v of by.values())result.push(t+' · '+v.days.join('/')+' · '+v.desc)}return result}
+function makeYear(y){let rows=[];function add(g,c,t){rows.push({id:id(),group:g,course:c,term:t,person:'',time:'',tutorial:false})}for(let g of ['GRK','LTN']){for(let n of [110,201,325])add(g,g+' '+n,'Fall');add(g,g+' 120','Spring');add(g,g+' '+((y%2===1)===(g==='GRK')?305:315),'Spring')}if((y-db.rules.seminar)%2===0)add('CLS','CLS 401 Classics Seminar','Fall');db.years[y]={rows,loads:{},dismissed:[]}}
+function render(){profCache=null;if(!annual())year=Math.max(...Object.keys(db.years).map(Number));$('#yearcontrols').innerHTML=page!=='Schedule'?'':yearSelect()+(canDeleteYear(year)?'<button id="deleteyear" class="quiet yeardel" title="Delete '+yr(year)+'" aria-label="Delete '+yr(year)+'"><svg><use href="#i-trash"/></svg></button>':'');$('#viewcontrols').innerHTML=page==='Schedule'?viewSwitch():'';$('#menu').innerHTML=['Schedule','History','Settings','Print'].map(p=>'<button role="menuitem" data-page="'+p+'"'+(p===page?' aria-current="page"':'')+'>'+(p==='Print'?'Print / Export':p)+'</button>').join('')+'<hr><button role="menuitem" id="menubackup">Download backup</button>'+(cloud?'<button role="menuitem" id="menulock">Lock</button>':'');$('#app').innerHTML=backupReminder()+({Schedule:schedule,History:historyView,Settings:settings,Print:printView})[page]()}
+function yearSelect(){return '<select aria-label="Academic year" id="year">'+Object.keys(db.years).sort().reverse().map(y=>opt(y,yr(y),year)).join('')+'<option value="new">Add year…</option></select>'}
+function courseList(g){return db.courses.filter(c=>g==='Other'?!/^(CLS|GRK|LTN) /.test(c):g.startsWith('CLS')?c.startsWith('CLS ')&&band({group:'CLS',course:c})===g:c.startsWith(g+' '))}
+let editingGroup='', pendingRemoval='', feedback=null;
+// A semester is archived once its last day has passed: Fall ends Dec 31, Spring ends May 1.
+// Archived semesters are read-only until unlocked through the warning below (for this page load only).
+const unlocked=new Set();
+function semesterEnd(term,y=year){y=Number(y);return term==='Fall'?new Date(y,11,31,23,59,59,999):new Date(y+1,4,1,23,59,59,999)}
+// A whole academic year is archived once its Spring has ended
+const yearArchived=y=>Date.now()>semesterEnd('Spring',y);
+// Settings changes apply going forward: before a default changes, archived years keep the value they were using
+function freezeArchived(kind){
+ for(const [y,v] of Object.entries(db.years)){
+  if(!yearArchived(y))continue;
+  if(kind==='rules'&&!v.rules)v.rules=structuredClone(db.rules);
+  if(kind==='loads')for(const p of new Set([...db.people,...v.rows.map(r=>r.person).filter(Boolean)])){
+   const l=v.loads[p]||{};
+   if(l.base===undefined)v.loads[p]={...l,base:db.base[p]??5,release:l.release||0};
+  }
+ }
+}
+const yearRules=()=>annual().rules||db.rules;
+function isArchived(term){return Date.now()>semesterEnd(term)}
+function isLocked(term){return isArchived(term)&&!unlocked.has(year+' '+term)}
+function askUnlockLoads(p){
+ modal('Adjust a load in an archived year?','<p><b>'+yr(year)+' ended on '+semesterEnd('Spring').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'.</b> Its teaching loads are part of the department’s record.</p><p>Changing a load or release rewrites that record. It saves immediately and can only be undone by restoring a backup.</p><p class="hint">Load editing for '+yr(year)+' stays unlocked until you reload the page.</p>',()=>{unlocked.add(year+' loads');setTimeout(()=>editLoad(p))},{label:'Unlock '+yr(year)+' loads',close:'Keep locked',danger:true});
+}
+function askUnlock(term){
+ const cal=term==='Fall'?year:year+1, ended=semesterEnd(term).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+ modal('Edit an archived semester?','<p><b>'+term+' '+cal+' ended on '+ended+'.</b> Its schedule is part of the department’s record.</p><p>Edits change History, teaching loads, and rotation checks for this semester. They save immediately and can only be undone by restoring a backup.</p><p class="hint">Editing stays unlocked until you lock it again or reload the page.</p>',()=>{unlocked.add(year+' '+term)},{label:'Unlock '+term+' '+cal,close:'Keep locked',danger:true});
+}
+function removeConfirm(r){
+ return pendingRemoval===r.id?'<div class="rowtools">Remove section? <button data-remove="'+esc(r.id)+'">Remove</button><button data-cancel-remove>Keep</button></div>':'';
+}
+function rowFeedback(r){
+ if(feedback?.id!==r.id)return '';
+ return '<div class="rowfeedback" role="alert">'+feedback.messages.map(esc).join('<br>')+' <button data-clear-feedback>'+ (feedback.keys.length?'Dismiss':'OK')+'</button></div>';
+}
+function cell(r,g,t,print){
+ return [['course',courseList(g),'Course'],['person',db.people,'Professor'],['time',db.times,'Time']].map(([k,list,label],i)=>{
+  const picker='<select class="cell" aria-label="'+esc(t+' '+g+' '+label)+'" title="'+esc(k==='time'&&r[k]?shortTime(r[k]):r[k]||label)+'" data-row="'+esc(r.id)+'" data-field="'+k+'">'+(k==='time'?opt('','Time…',r.time)+[...new Set([...list,...(r.time?[r.time]:[])])].map(v=>opt(v,shortTime(v),r.time)).join(''):options(list,r[k],label+'…'))+'</select>';
+  const editing=k==='course'&&editingGroup===t+' '+g;
+  const control=editing?'<div class="editcell"><button class="icon trash" data-ask-remove="'+esc(r.id)+'" aria-label="Remove '+esc(r.course||'this')+' section" title="Remove section"><svg><use href="#i-trash"/></svg></button>'+picker+'</div>'+removeConfirm(r):picker;
+  return '<td'+(print?' class="plain"':'')+'>'+(print?esc(k==='time'?shortTime(r.time):r[k]||'TBD'):control+(k==='time'?rowFeedback(r):''))+'</td>';
+ }).join('');
+}
+function semesterBox(term,print){
+ const calendar=term==='Fall'?year:year+1;
+ const locked=!print&&isLocked(term), plain=print||locked;
+ const columns='<colgroup>'+[42,22,36].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>';
+ const headers=['Course','Professor','Time'].map(x=>'<th scope="col">'+x+'</th>').join('');
+ let body='';
+ for(const group of groups){
+  const rows=annual().rows.filter(r=>r.term===term&&band(r)===group);
+  const editKey=term+' '+group;
+  const active=editingGroup===editKey;
+  const tint=group.split(' ')[0].toLowerCase();
+  const title=plain?'<span class="groupbutton">'+esc(group)+'</span>':'<button class="groupbutton" data-manage="'+editKey+'" aria-label="Edit '+editKey+' sections" aria-expanded="'+active+'">'+esc(group)+'</button>';
+  body+='<div class="alignedband" data-edit="'+editKey+'"><table class="annual" aria-label="'+term+' '+group+'">'+columns+'<tbody>';
+  body+='<tr class="grouphead '+tint+(byProf(print)?' neutral':'')+'"><th colspan="3" scope="colgroup"><div class="groupbar">'+title+'</div></th></tr>';
+  for(const r of rows)body+='<tr class="'+tint+(print?'':hlClass(r.person))+'" data-person="'+esc(r.person)+'"'+(byProf(print)?' style="'+profVars(r.person)+'"':'')+'>'+cell(r,group,term,plain)+'</tr>';
+  if(active&&!plain)body+='<tr class="addrow '+tint+'" data-add="'+group+'" data-term="'+term+'"><td><div class="editcell"><button class="icon" data-add="'+group+'" data-term="'+term+'" aria-label="Add '+term+' '+group+' section" title="Add section"><svg><use href="#i-add"/></svg></button><span>Course…</span></div></td><td><span>Professor…</span></td><td><span>Time…</span></td></tr>';
+  body+='</tbody></table></div>';
+ }
+ const badge=print||!isArchived(term)?'':locked?'<span class="archived">Archived</span>':'<span class="archived open">Archived · editing</span><button class="mini" data-relock="'+term+'">Lock</button>';
+ return '<section class="semester"'+(locked?' data-locked="'+term+'" title="Archived. Click to edit."':'')+'><div class="semesterhead"><h2>'+term+' '+calendar+'</h2>'+badge+'</div><table class="annual">'+columns+'<thead><tr>'+headers+'</tr></thead></table>'+body+'</section>';
+}
+// Mini week calendar for one semester's meetings, 8:30–6:00. Anything starting at 6:00 or later is listed in a strip at the bottom.
+function miniWeek(term,paired=false){
+ const S=510,E=1080,px=.72,calendar=term==='Fall'?year:year+1;
+ const items=annual().rows.filter(r=>r.term===term).map(r=>({r,m:meeting(r.time)})).filter(x=>x.m);
+ const undated=annual().rows.filter(r=>r.term===term&&!meeting(r.time)).length;
+ const label=x=>'<b>'+esc(code(x.r.course)||x.r.group)+'</b> '+esc(x.r.person||'TBD')+'<br><small>'+hour(x.m.a)+'–'+hour(x.m.b)+'</small>';
+ const tip=x=>esc((x.r.course||x.r.group)+' · '+(x.r.person||'TBD')+' · '+shortTime(x.r.time));
+ let hours='',lines='';
+ for(let t=540;t<=E;t+=60){const y=(t-S)*px;hours+='<span class="mw-hour" style="top:'+y+'px'+(t===E?';transform:translateY(-100%)':'')+'">'+hour(t).replace(':00','')+'</span>';if(t<E)lines+='<div class="mw-line" style="top:'+y+'px"></div>'}
+ let cols='',eve='',anyEve=false;
+ for(const d of days){
+  const day=items.filter(x=>x.m.days.includes(d)&&x.m.a<E).sort((a,b)=>a.m.a-b.m.a||a.m.b-b.m.b);
+  let out='',cluster=[],ends=[],maxEnd=-1;
+  const flush=()=>{for(const c of cluster){const a=Math.max(c.m.a,S),b=Math.min(c.m.b,E);out+='<div class="mw-box '+c.r.group.toLowerCase()+hlClass(c.r.person)+(byProf()&&!c.r.person?' nobody':'')+'" data-person="'+esc(c.r.person)+'" title="'+tip(c)+'" style="'+(byProf()?profVars(c.r.person):'')+'top:'+(a-S)*px+'px;height:'+(b-a)*px+'px;left:calc('+(100*c.col/ends.length)+'% + 1px);width:calc('+(100/ends.length)+'% - 2px)">'+label(c)+'</div>'}cluster=[];ends=[]};
+  for(const x of day){if(x.m.a>=maxEnd)flush();let col=ends.findIndex(b=>b<=x.m.a);if(col<0)col=ends.length;ends[col]=x.m.b;cluster.push({...x,col});maxEnd=Math.max(maxEnd,x.m.b)}
+  flush();
+  cols+='<div class="mw-day">'+out+'</div>';
+  const late=items.filter(x=>x.m.days.includes(d)&&x.m.a>=E).sort((a,b)=>a.m.a-b.m.a);
+  if(late.length)anyEve=true;
+  eve+='<div class="mw-evecell">'+late.map(x=>'<div class="mw-chip '+x.r.group.toLowerCase()+hlClass(x.r.person)+(byProf()&&!x.r.person?' nobody':'')+'" data-person="'+esc(x.r.person)+'" title="'+tip(x)+'"'+(byProf()?' style="'+profVars(x.r.person)+'"':'')+'>'+label(x)+'</div>').join('')+'</div>';
+ }
+ return '<section class="minical'+(paired?' paired':'')+'" aria-label="'+term+' '+calendar+' week view"><div class="minical-in">'+(paired?'':'<div class="semesterhead"><h2>'+term+' '+calendar+'</h2></div>')+'<div class="mw"><div class="mw-head"><div></div>'+dayNames.map(n=>'<div>'+n+'</div>').join('')+'</div><div class="mw-body" style="height:'+(E-S)*px+'px"><div class="mw-hours">'+hours+'</div>'+lines+cols+'</div>'+(anyEve?'<div class="mw-eve"><div class="mw-evelabel">6:00+</div>'+eve+'</div>':'')+'</div>'+(undated?'<p class="hint mw-note">'+undated+' section'+(undated>1?'s':'')+' without a time</p>':'')+'</div></section>';
+}
+// Schedule layouts: 'mixed' = each semester's list with its week view beside it, Fall above Spring (default);
+// 'lists' = Fall and Spring lists side by side; 'cals' = Fall and Spring week views side by side. Print always uses lists.
+const viewKey='classics.scheduler.view';
+let view=localStorage.getItem(viewKey)||'mixed';
+function grid(print=false){
+ if(print||view==='lists')return '<div class="semestergrid">'+terms.map(term=>semesterBox(term,print)).join('')+'</div>';
+ if(view==='cals')return '<div class="calgrid">'+terms.map(term=>miniWeek(term)).join('')+'</div>';
+ return terms.map(term=>'<div class="semestergrid termrow">'+semesterBox(term)+miniWeek(term,true)+'</div>').join('');
+}
+// Professor legend: hovering a name previews, clicking pins. The chosen person's sections get an outline and
+// everyone else's fade, in both the lists and the calendars.
+let focusPerson='';
+const hlClass=p=>focusPerson?(p===focusPerson?' hl':' dim'):'';
+function applyHighlight(name){
+ document.querySelectorAll('#app [data-person]').forEach(el=>{if(el.closest('.printpage'))return;el.classList.toggle('hl',!!name&&el.dataset.person===name);el.classList.toggle('dim',!!name&&el.dataset.person!==name)});
+}
+// Colour by group (default) or by professor. Professor colours follow the order of Settings → Professors, then anyone
+// else who appears in any year, alphabetically, so a person keeps the same colour from year to year.
+const colorKey='classics.scheduler.color';
+let colorBy=localStorage.getItem(colorKey)||'group', profCache=null;
+// Saturated, deliberately unlike the group pastels; ordered so the first few people get the most widely separated hues
+const profPalette=[['#ffd384','#f3b94c'],['#90e2e1','#53d1d0'],['#ffb5a7','#ff9685'],['#d8bcfa','#c6a0f2'],['#c7ee96','#abda69'],['#aecbff','#8eb4fb'],['#ffb6d4','#fc96bf'],['#e9c6af','#e0aa86']];
+function profOrder(){
+ if(!profCache){const extra=new Set();for(const v of Object.values(db.years))for(const r of v.rows)if(r.person&&!db.people.includes(r.person))extra.add(r.person);profCache=[...db.people,...[...extra].sort()]}
+ return profCache;
+}
+function profColors(p){
+ if(!p)return ['#efefef','#d9d9d9'];
+ const i=Math.max(0,profOrder().indexOf(p));return profPalette[i%profPalette.length];
+}
+// Inline custom properties override the group tint, so fills, outlines and the trash colour all follow the professor
+const profVars=p=>{const [a,b]=profColors(p);return '--band:'+a+';--band-head:'+b+';'};
+const byProf=print=>colorBy==='prof'&&!print;
+function legend(){
+ // Only professors on this year's schedule, in the same order their colours follow
+ const teaching=new Set(annual().rows.map(r=>r.person).filter(Boolean));
+ const people=profOrder().filter(p=>teaching.has(p));
+ if(focusPerson&&!teaching.has(focusPerson))focusPerson='';
+ return '<div class="seg" role="group" aria-label="Highlight a professor">'+[['','All'],...people.map(p=>[p,p])].map(([v,l])=>'<button data-focus="'+esc(v)+'" aria-pressed="'+(v===focusPerson)+'">'+esc(l)+'</button>').join('')+'</div>';
+}
+function viewSwitch(){
+ const seg=(label,key,items,current)=>'<div class="seg" role="group" aria-label="'+label+'">'+items.map(([v,l])=>'<button data-'+key+'="'+v+'" aria-pressed="'+(current===v)+'">'+l+'</button>').join('')+'</div>';
+ const on=colorBy==='prof';
+ const toggle='<button class="switch" role="switch" aria-checked="'+on+'" data-color="'+(on?'group':'prof')+'"><span class="track"><span class="knob"></span></span>Color code</button>';
+ return '<div class="viewbar">'+seg('Schedule layout','view',[['mixed','List + calendar'],['lists','Lists'],['cals','Calendars']],view)+'<div class="viewrow">'+toggle+legend()+'</div></div>';
+}
+function stats(p){let r=annual().rows.filter(x=>x.person===p), l=annual().loads[p]||{},base=l.base??db.base[p]??5,release=l.release||0,tutorials=r.filter(tutorial).length,count=r.length-tutorials,target=base-release;return {r,base,release,target,count,tutorials}}
+function faculty(){return '<h2>Teaching loads</h2><div class="faculty">'+allPeople().map(p=>{let x=stats(p),diff=x.count-x.target;return '<article><div class="bar" style="margin:0"><h3>'+esc(p)+'</h3><button class="mini" data-load="'+esc(p)+'">Adjust load</button></div><p><b>'+x.count+' / '+x.target+'</b> courses'+(x.release?' · '+x.release+' release':'')+(diff>0?' · +'+diff+' overload':'')+(x.tutorials?' · '+x.tutorials+' tutorial':'')+'</p>'+terms.map(t=>'<h4>'+t+' · '+x.r.filter(r=>r.term===t&&!tutorial(r)).length+'</h4>'+ (x.r.filter(r=>r.term===t).map(r=>'<p>'+esc(code(r.course)||r.group)+(tutorial(r)?' (tutorial)':'')+' <small>'+esc(shortTime(r.time))+'</small></p>').join('')||'<small>Unassigned</small>')).join('')+busy(x.r).map(s=>'<p class="alert medium"><b>Busy day</b><br>'+esc(s)+'</p>').join('')+'</article>'}).join('')+'</div>'}
+function rotationStatus(number){
+ const target='CLS '+number;
+ const current=annual().rows.filter(r=>code(r.course)===target).map(r=>r.term);
+ if(current.length)return target+' · '+current.join(', ');
+ for(const y of Object.keys(db.years).map(Number).filter(y=>y<year).sort((a,b)=>b-a)){
+  for(const term of ['Spring','Fall']){
+   if(db.years[y].rows.some(r=>r.term===term&&code(r.course)===target))return target+' · last '+term+' '+(term==='Fall'?y:y+1);
+  }
+ }
+ return target+' · no earlier record';
+}
+function review(){let r=annual().rows,rule=yearRules(),anchor=rule.anchor,phase=anchor===''?null:year-Number(anchor),mid=rule.mid.split(',').map(Number),at=(arr)=>arr[((phase%arr.length)+arr.length)%arr.length];let h='';for(let n of [1,2,3]){let count=(rows)=>rows.filter(x=>level(x.course)===n).length, years=[year-3,year-2,year-1,year].filter(y=>db.years[y]),num=count(r),suggest=n===1?rule.intro:n===3?rule.upper:phase===null?rule.mid:at(mid);let titles=phase===null?'':at(rule.titles[n-1].split(';')).trim();h+='<tr><td>CLS '+n+'XX</td>'+terms.map(t=>'<td>'+count(r.filter(x=>x.term===t))+'</td>').join('')+'<td>'+num+'</td><td>'+esc(suggest)+'</td><td>'+years.reduce((s,y)=>s+count(db.years[y].rows),0)+' in '+years.length+' years</td><td>'+(titles?titles.split(/\s+/).map(n=>esc(rotationStatus(n))).join('<br>'):'Set cycle year in Settings')+'</td></tr>'}let missing=[];for(let t of terms)for(let n of [1,2])if(!r.some(x=>x.term===t&&level(x.course)===n))missing.push(t+' has no CLS '+n+'XX');let sem=r.filter(x=>code(x.course)==='CLS 401').map(x=>x.term);return '<h2>Schedule review</h2><div class="panel">'+missing.map(s=>'<p class="alert medium">'+s+'</p>').join('')+'<table><thead><tr>'+['Level','Fall','Spring','Annual','Suggestion','Rolling total','Rotation check'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+h+'</tbody></table><p><b>FYW</b> '+r.filter(x=>x.course.startsWith('FYW ')).length+' / '+rule.fyw+' suggested &nbsp; · &nbsp; <b>CLS 401</b> '+(sem.join(', ')||'None scheduled')+' · '+((year-rule.seminar)%2===0?'Fall suggested':'Off year')+'</p></div>'}
+function alerts(){let all=conflicts(annual().rows);if(!all.length)return '';return '<h2>Time overlaps</h2><div class="panel">'+all.map((a,i)=>{let ok=annual().dismissed.includes(a.k);return '<div class="alert '+a.priority+(ok?' accepted':'')+'">'+esc(a.text)+' &nbsp;'+(a.same?'Instructor conflict':ok?'<small>Acknowledged</small>':'<button class="mini" data-ack="'+i+'">Dismiss</button>')+'</div>'}).join('')+'</div>'}
+const registrarSubjects={"CLS": "Classics", "CSC": "Computer Science", "FYW": "First Year Writing Seminar", "GRK": "Greek", "LTN": "Latin"}, registrarTitles={"CLS 102": "Classics: The Basics", "CLS 221": "Roman Civilization", "CLS 401": "Seminar in Classics", "GRK 110": "Elementary Greek", "GRK 201": "Intermediate Greek", "LTN 110": "Elementary Latin", "LTN 201": "Intermediate Latin I", "LTN 325": "Latin: Intensive Readings", "CLS 214": "Law and Order: Greece & Rome", "CLS 322": "The Power in Democracy", "CLS 332": "Women and Power in Antiquity", "GRK 120": "Elementary Greek II", "GRK 315": "Ancient Greek: Translation & Research Methods", "LTN 120": "Elementary Latin II", "LTN 305": "Latin: Analytical Approaches"};
+function registrarRows(term){
+ const rows=annual().rows.filter(r=>r.term===term&&r.course);
+ const occurrences=new Map();
+ return groups.flatMap(g=>rows.filter(r=>band(r)===g)).map(r=>{
+  const courseCode=code(r.course),prefix=courseCode.split(' ')[0];
+  const ordinal=(occurrences.get(courseCode)||0)+1;
+  occurrences.set(courseCode,ordinal);
+  const suffix=r.course.slice(courseCode.length).trim();
+  const title=suffix.startsWith('-TU')?'':suffix.replace(/^:\s*/,'')||registrarTitles[courseCode]||'';
+  const section=courseCode+'-'+(suffix.startsWith('-TU')?'TU':String(ordinal).padStart(2,'0'))+(title?' - '+title:'');
+  const fields=[(term==='Fall'?year:year+1)+' '+term,registrarSubjects[prefix]||prefix,section,'','',r.person,r.time,'Furman Hall','','','',''];
+  return fields.map(v=>String(v??'').replace(/[\t\r\n]+/g,' ')).join('\t');
+ }).join('\n');
+}
+async function registrarCopy(){
+ const value=terms.map(registrarRows).filter(Boolean).join('\n');
+ if(!value){note('No courses to copy for '+yr(year));return}
+ try{await navigator.clipboard.writeText(value);note(yr(year)+' registrar rows copied')}
+ catch{modal('Registrar copy','<label>Select and copy these rows<textarea readonly class="copytext">'+esc(value)+'</textarea></label>');const area=$('#dialog textarea');area.focus();area.select()}
+}
+function schedule(){return grid()+'<div class="lower">'+faculty()+review()+alerts()+'</div>'}
+function historyView(){let entries=Object.entries(db.years).flatMap(([y,v])=>v.rows.map(r=>({...r,year:y}))).sort((a,b)=>b.year-a.year||terms.indexOf(a.term)-terms.indexOf(b.term));let fields=['year','term','person','course','time'];let shown=entries.filter(r=>fields.every(k=>!filter[k]||r[k]===filter[k]));return '<h1>Schedule history</h1><div class="filters">'+fields.map(k=>'<label>'+({year:'Academic year',term:'Semester',person:'Professor',course:'Course',time:'Timeslot'})[k]+'<select data-filter="'+k+'">'+opt('','All',filter[k])+[...new Set(entries.map(r=>r[k]).filter(Boolean))].sort().map(v=>opt(v,k==='year'?yr(v):k==='time'?shortTime(v):v,filter[k])).join('')+'</select></label>').join('')+'<button id="clearfilters">Clear</button></div><p>'+shown.length+' sections</p><div class="scroll"><table><thead><tr>'+['Year','Semester','Course','Professor','Timeslot'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+shown.map(r=>'<tr><td>'+yr(r.year)+'</td><td>'+r.term+'</td><td class="'+r.group.toLowerCase()+'">'+esc(r.course||'TBD')+'</td><td>'+esc(r.person||'TBD')+'</td><td>'+esc(r.time?shortTime(r.time):'TBD')+'</td></tr>').join('')+'</tbody></table></div>'}
+function field(label,name,value,type='number',attrs=''){return '<label>'+label+'<input required type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>'}
+function settings(){
+ const u=db.rules;
+ const section=(title,hint,body)=>'<section class="setsec"><h2>'+title+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+body+'</section>';
+ const row=(label,input,help='',wide=false)=>'<label class="setrow'+(wide?' wide':'')+'"><span>'+label+(help?'<small>'+help+'</small>':'')+'</span>'+input+'</label>';
+ const input=(name,value,type='number',attrs='',required=true)=>'<input '+(required?'required ':'')+'type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+attrs+'>';
+ const group=(title,rows,cls='')=>'<div class="setgroup '+cls+'"><h3>'+title+'</h3>'+rows+'</div>';
+ const lists=section('Scheduling lists','One entry per line. Existing assignments keep their labels.','<div class="settings">'+[['people','Professors'],['courses','Courses'],['times','Timeslots']].map(([k,label])=>'<div class="panel listpanel"><h3>'+label+' <small>'+db[k].length+'</small></h3><textarea wrap="off" spellcheck="false" aria-label="'+label+'" id="'+k+'">'+esc(db[k].join('\n'))+'</textarea><button data-list="'+k+'">Save '+label.toLowerCase()+'</button></div>').join('')+'</div>');
+ const loads=section('Default teaching loads','Courses per year before releases. Change a single year with Adjust load on the Schedule tab. Changes apply to current and future years; archived years keep their loads.','<form id="bases" class="panel"><div class="loadgrid">'+db.people.map((p,i)=>row(esc(p),input('p'+i,db.base[p]??5,'number','min="0" max="30"'))).join('')+'</div><div class="formfoot"><button>Save defaults</button></div></form>');
+ const rules=section('Review suggestions and rotations','Used by the Schedule review panel. These only make suggestions; nothing is scheduled automatically. Changes apply to current and future years; archived years keep their settings.','<form id="rules" class="panel"><div class="rulesgrid">'
+  +group('Courses per year',row('CLS 1XX per year',input('intro',u.intro,'number','min="0"'))+row('CLS 2XX sequence',input('mid',u.mid,'text'),'Repeats year by year, e.g. 2,3,2,3')+row('CLS 3XX per year',input('upper',u.upper,'number','min="0"'))+row('FYW per year',input('fyw',u.fyw,'number','min="0"')))
+  +'<div>'+group('Seminar and cycle',row('Regular CLS 401 fall year',input('seminar',u.seminar,'number','min="1900" max="2200"'),'Offered every other Fall counting from this year')+row('CLS cycle starts in Fall',input('anchor',u.anchor,'number','min="1900" max="2200" placeholder="Year 1"',false),'Fall year that counts as Year 1 of the rotations'))
+  +group('Busy days',row('Consecutive classes',input('busy',u.busy,'number','min="2"'),'Flag a day with this many classes in a row')+row('Maximum break',input('gap',u.gap,'number','min="0"'),'Minutes between classes that still count as in a row'))+'</div>'
+  +group('Rotations','<p class="hint">For each level, group suggested course numbers by year. Separate years with a semicolon.</p>'+u.titles.map((v,i)=>row('CLS '+(i+1)+'XX rotation',input('titles'+i,v,'text'),'',true)).join(''),'rotations')
+  +'</div><div class="formfoot"><button>Save suggestions</button></div></form>');
+ const backup=section('Schedule backup',cloud?'Changes save online automatically. A backup is a copy of all schedules, settings, and history for your own records.':'Changes save in this browser. A backup carries all schedules, settings, and history to another computer.','<div class="actions"><button id="backup">Download backup</button><label class="button">Restore backup<input type="file" id="restore" accept=".json" hidden></label></div>');
+ return '<div class="settingspage"><h1>Settings</h1>'+lists+loads+rules+backup+'</div>';
+}
+function weekly(rows,p){let assigned=rows.map(r=>({r,m:meeting(r.time)})).filter(x=>x.m),start=Math.floor(Math.min(510,...assigned.map(x=>x.m.a))/60)*60,end=Math.ceil(Math.max(960,...assigned.map(x=>x.m.b))/60)*60,scale=Math.min(.76,445/(end-start)),height=(end-start)*scale;
+let out='<div class="weekly" style="--hour:'+60*scale+'px;--height:'+height+'px"><div></div>'+dayNames.map(d=>'<div class="weekhead">'+d+'</div>').join('')+'<div class="day">';for(let i=start;i<end;i+=60)out+='<span class="hour" style="top:'+((i-start)*scale)+'px">'+hour(i)+'</span>';out+='</div>';for(let d of days){out+='<div class="day">';let items=assigned.filter(x=>x.m.days.includes(d)).sort((a,b)=>a.m.a-b.m.a||a.m.b-b.m.b);let cluster=[],ends=[],maxEnd=0;function draw(){return cluster.map(({r,m,col})=>'<div class="event '+r.group.toLowerCase()+(p===r.person?' mine':'')+'" title="'+esc(r.course+' · '+r.person+' · '+r.time)+'" style="top:'+((m.a-start)*scale)+'px;height:'+((m.b-m.a)*scale)+'px;left:'+(100*col/ends.length)+'%;width:'+(100/ends.length)+'%"><b>'+esc(code(r.course)||r.group)+'</b><br>'+esc(r.person||'TBD')+'<br>'+hour(m.a)+'–'+hour(m.b)+'</div>').join('')}for(let {r,m} of items){if(m.a>=maxEnd){out+=draw();cluster=[];ends=[]}let col=ends.findIndex(b=>b<=m.a);if(col<0)col=ends.length;ends[col]=m.b;cluster.push({r,m,col});maxEnd=Math.max(...ends)}out+=draw()+'</div>'}return out+'</div>'}
+function printView(){let people=allPeople(),recips=recipient==='All faculty'?people:[recipient];return '<div class="bar noprint"><h1>Print / Export</h1><div class="actions"><button id="registrar-copy" title="Copy all Fall and Spring courses as TSV">Registrar copy</button><select id="recipient" aria-label="Handout recipient">'+['Department','All faculty',...people].map(v=>opt(v,v,recipient)).join('')+'</select><button id="print" class="primary">Print / Save PDF</button></div></div>'+recips.map(p=>{let dept=p==='Department',head=dept?'Department schedule':p+' · Teaching schedule';let list='<div class="printpage"><h2>'+esc(head)+' · '+yr(year)+'</h2>'+(dept?grid(true):'<div class="printlist">'+terms.map(t=>'<div><h3>'+t+'</h3>'+annual().rows.filter(r=>r.term===t&&r.person===p).map(r=>'<p><b>'+esc(r.course||r.group)+'</b><br>'+esc(shortTime(r.time))+(tutorial(r)?' · Tutorial':'')+'</p>').join('')+'</div>').join('')+'</div>')+'</div>';return list+terms.map(t=>{let rows=annual().rows.filter(r=>r.term===t);let tbd=rows.filter(r=>!meeting(r.time));return '<div class="printpage"><h2>'+t+' '+(t==='Fall'?year:year+1)+' · Master timetable</h2>'+(dept?'':'<p><b>'+esc(p)+'</b> · Assignments outlined in bold</p>')+weekly(rows,p)+(tbd.length?'<p><b>Time TBD</b> · '+tbd.map(r=>esc((r.course||r.group)+' ('+(r.person||'unassigned')+')')).join(' · ')+'</p>':'')+'</div>'}).join('')}).join('')}
+function selectSection(g,t){annual().rows.push({id:id(),term:t,group:g.split(' ')[0],band:g,course:'',person:'',time:'',tutorial:false});save();render()}
+function manage(g){
+ editingGroup=editingGroup===g?'':g;
+ pendingRemoval='';
+ render();
+}
+// A year can be deleted only before it starts (Aug 1 of its Fall), and never the last one left
+const canDeleteYear=y=>Object.keys(db.years).length>1&&Date.now()<new Date(Number(y),7,1).getTime();
+function deleteYear(){
+ const y=year,v=db.years[y];if(!canDeleteYear(y))return;
+ const n=v.rows.length,loads=Object.keys(v.loads).length;
+ modal('Delete '+yr(y)+'?','<p><b>This removes '+yr(y)+' and its '+n+' section'+(n===1?'':'s')+'</b>'+(loads?', along with '+loads+' load adjustment'+(loads===1?'':'s'):'')+'.</p><p>It can’t be undone except by restoring a backup.</p>',()=>{
+  delete db.years[y];year=Math.max(...Object.keys(db.years).map(Number));editingGroup='';pendingRemoval='';feedback=null;save();note(yr(y)+' deleted');
+ },{label:'Delete '+yr(y),close:'Keep',danger:true});
+}
+function newYear(){let next=Math.max(...Object.keys(db.years).map(Number))+1;modal('New academic year',field('Academic year','year',next+'–'+(next+1),'text','autocomplete="off"')+'<p>The language sequence is prefilled. CLS 401 appears in its scheduled Fall.</p>',f=>{let m=String(f.get('year')).trim().match(/^(\d{4})(?:\s*[–-]\s*(\d{2}|\d{4}))?$/);if(!m)throw Error('Enter a year such as '+next+'–'+(next+1)+'.');let y=Number(m[1]);if(m[2]&&Number(m[2])%100!==(y+1)%100)throw Error('The second year should follow the first, e.g. '+y+'–'+(y+1)+'.');if(y<1900||y>2200)throw Error('Enter a year between 1900 and 2200.');if(db.years[y])throw Error('That academic year already exists.');makeYear(y);year=y;save()})}
+function editLoad(p){let x=stats(p);modal(p+' · '+yr(year),field('Annual load before releases','base',x.base,'number','min="0" max="30"')+field('Course releases','release',x.release,'number','min="0" max="30"'),f=>{let base=+f.get('base'),release=+f.get('release');if(release>base)throw Error('A release exceeds the annual load.');annual().loads[p]={base,release};save()})}
+function changeRow(el){let r=annual().rows.find(x=>x.id===el.dataset.row),old={...r},k=el.dataset.field;
+let before=new Set(conflicts(annual().rows).map(a=>a.k));if(k==='course')r.band=band(r);r[k]=el.value;r.tutorial=tutorial(r);let after=conflicts(annual().rows),fresh=after.filter(a=>!before.has(a.k)),blocked=fresh.filter(a=>a.same);if(blocked.length){
+ Object.assign(r,old);
+ feedback={id:r.id,keys:[],messages:['Instructor already teaching. Change reverted.',...blocked.map(a=>a.text)]};
+ render();return;
+}
+annual().dismissed=annual().dismissed.filter(k=>after.some(a=>a.k===k));
+feedback=fresh.length?{id:r.id,keys:fresh.map(a=>a.k),messages:fresh.map(a=>'Overlap · '+a.text)}:null;
+if(save())render();
+}
+// Clicking outside the group being edited closes it. The edit tools are removed in place rather than by re-rendering,
+// so a dropdown elsewhere still opens on the same click.
+function closeGroupOnOutsideClick(target){
+ if(!editingGroup||target.closest('[data-edit="'+CSS.escape(editingGroup)+'"]')||target.closest('dialog'))return;
+ editingGroup='';pendingRemoval='';
+ // A plain click re-renders (which also swaps the week view back for the other semester);
+ // on a form control, strip the edit tools in place so its dropdown still opens.
+ if(!target.closest('select,input,textarea,label')){render();return}
+ document.querySelectorAll('.addrow,.trash,.rowtools').forEach(n=>n.remove());
+ document.querySelectorAll('.groupbutton[aria-expanded=true]').forEach(n=>n.setAttribute('aria-expanded','false'));
+}
+function toggleMenu(open){const m=$('#menu'),b=$('#menubtn');open??=m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',open);if(open)m.querySelector('button')?.focus()}
+document.addEventListener('click',e=>{if(!e.target.closest('.menuwrap'))toggleMenu(false);closeGroupOnOutsideClick(e.target);const lockedBand=e.target.closest('.semester[data-locked] .alignedband');if(lockedBand){askUnlock(lockedBand.closest('.semester').dataset.locked);return}let b=e.target.closest('button,tr[data-add]');if(!b)return;let d=b.dataset;if(b.id==='menubtn'){toggleMenu()}else if(b.id==='home'){page='Schedule';render()}else if(b.id==='registrar-copy'){registrarCopy()}else if(d.page){page=d.page;toggleMenu(false);render()}else if(d.focus!==undefined){focusPerson=focusPerson===d.focus?'':d.focus;render()}else if(d.color){colorBy=d.color;try{localStorage.setItem(colorKey,colorBy)}catch{}render()}else if(d.view){view=d.view;try{localStorage.setItem(viewKey,view)}catch{}editingGroup='';pendingRemoval='';render()}else if(d.relock){unlocked.delete(year+' '+d.relock);editingGroup='';pendingRemoval='';render()}else if(d.add)selectSection(d.add,d.term);else if(d.manage)manage(d.manage);
+else if(d.askRemove){pendingRemoval=d.askRemove;render()}
+else if('cancelRemove' in d){pendingRemoval='';render()}
+else if(d.remove){annual().rows=annual().rows.filter(r=>r.id!==d.remove);pendingRemoval='';save();render()}
+else if('clearFeedback' in d&&feedback){annual().dismissed=[...new Set([...annual().dismissed,...feedback.keys])];feedback=null;save();render()}else if(d.load){if(yearArchived(year)&&!unlocked.has(year+' loads'))askUnlockLoads(d.load);else editLoad(d.load)}else if(d.ack!==undefined){annual().dismissed.push(conflicts(annual().rows)[+d.ack].k);save();render()}else if(d.list){let values=[...new Set($('#'+d.list).value.split('\n').map(s=>s.trim()).filter(Boolean))];let invalid=d.list==='times'?values.find(v=>!meeting(v)||!/^\S+ [MTWRF]+ (?:[1-9]|1[0-2]):[0-5]\d[-–](?:[1-9]|1[0-2]):[0-5]\d$/.test(v)):d.list==='courses'?values.find(v=>!/^\S+ \d{3,}/.test(v)):null;if(invalid){alert('Check this entry: '+invalid+(d.list==='times'?'\nUse a code, meeting days, and time range, e.g. B MWF 9:30-10:20.':''));return}db[d.list]=values;if(save()){render();note('List saved')}}else if(b.id==='deleteyear')deleteYear();else if(b.id==='clearfilters'){filter={};render()}else if(b.id==='print')window.print();else if(b.id==='backup'||b.id==='backupnow')downloadBackup();else if(b.id==='backuplater'){backupBar=false;render()}else if(b.id==='menubackup'){toggleMenu(false);downloadBackup()}else if(b.id==='menulock'){toggleMenu(false);cloud.lock()}});
+document.addEventListener('submit',e=>{if(e.target.id==='rules'){e.preventDefault();let f=new FormData(e.target),mid=f.get('mid').replace(/\s/g,'');if(!/^\d+(,\d+)*$/.test(mid)){alert('Use a sequence such as 2,3,2,3.');return}let titles=[0,1,2].map(i=>f.get('titles'+i).trim());if(titles.some((v,i)=>v.split(';').some(group=>!group.trim()||group.trim().split(/\s+/).some(n=>!new RegExp('^'+(i+1)+'\\d{2}$').test(n))))){alert('Use three-digit CLS numbers in each year group.');return}freezeArchived('rules');Object.assign(db.rules,{mid,titles,anchor:f.get('anchor')});for(let k of ['intro','upper','seminar','fyw','busy','gap'])db.rules[k]=+f.get(k);if(save()){note('Suggestions saved');render()}}else if(e.target.id==='bases'){e.preventDefault();let f=new FormData(e.target);freezeArchived('loads');db.people.forEach((p,i)=>db.base[p]=+f.get('p'+i));if(save())note('Default loads saved')}});
+document.addEventListener('change',async e=>{let el=e.target;if(el.dataset.row)changeRow(el);else if(el.id==='year'){if(el.value==='new'){el.value=year;newYear();return}year=+el.value;if(!allPeople().includes(recipient)&&!['Department','All faculty'].includes(recipient))recipient='Department';render()}else if(el.dataset.filter){filter[el.dataset.filter]=el.value;render()}else if(el.id==='recipient'){recipient=el.value;render()}else if(el.id==='restore'&&el.files.length){try{let b=JSON.parse(await el.files[0].text());if(b.version!==1||!b.years||!Object.keys(b.years).length||!['people','times','courses'].every(k=>Array.isArray(b[k])&&b[k].every(v=>typeof v==='string'))||!b.base||!Array.isArray(b.rules?.titles)||typeof b.rules.mid!=='string'||!Object.entries(b.years).every(([y,v])=>/^\d{4}$/.test(y)&&Array.isArray(v.rows)&&v.rows.every(r=>r&&terms.includes(r.term)&&['GRK','LTN','CLS','Other'].includes(r.group)&&['course','person','time','id'].every(k=>typeof r[k]==='string'))&&v.loads&&Array.isArray(v.dismissed)))throw Error('Invalid schedule backup');if(confirm(cloud?'Replace the online schedule and settings, for everyone, with this backup?':'Replace all local schedules and settings with this backup?')){db=b;year=Math.max(...Object.keys(b.years).map(Number));if(save()){setUnbacked([]);render();note('Backup restored')}}}catch(err){alert(err.message)}el.value=''}});
+for(const [over,out] of [['mouseover','mouseout'],['focusin','focusout']]){
+ document.addEventListener(over,e=>{const c=e.target.closest('[data-focus]');if(c)applyHighlight(c.dataset.focus)});
+ document.addEventListener(out,e=>{const c=e.target.closest('[data-focus]');if(c&&!c.contains(e.relatedTarget))applyHighlight(focusPerson)});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#menu').hidden){toggleMenu(false);$('#menubtn').focus();return}if(e.key==='Escape'&&focusPerson&&!$('#dialog').open){focusPerson='';render()}});
+window.addEventListener('storage',e=>{if(!cloud&&e.key===key&&e.newValue!==raw)reload()});render();
+// Newer online versions are shown when nothing is being edited here
+cloud?.attach({
+ busy:()=>$('#dialog').open||!!editingGroup||!!pendingRemoval||page==='Settings'||!!document.activeElement?.matches('input,textarea,select'),
+ replace(text){db=JSON.parse(text);raw=text;editingGroup='';pendingRemoval='';feedback=null;render()}
+});
+</script>
+<script>(()=>{
+'use strict';
+// Shared by the online page and the setup page: turns a password into a key that locks/unlocks the GitHub access key.
+const ITERATIONS=1000000;
+const b64=u8=>{let s='';for(const b of new Uint8Array(u8))s+=String.fromCharCode(b);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0));
+async function passwordKey(password,salt,iterations=ITERATIONS){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password.normalize('NFKC')),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function lockVault(password,secrets){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await passwordKey(password,salt),new TextEncoder().encode(JSON.stringify(secrets)));
+ return {version:1,iterations:ITERATIONS,salt:b64(salt),iv:b64(iv),data:b64(data)};
+}
+const openVault=async(vault,key)=>JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(vault.iv)},key,unb64(vault.data))));
+
+// GitHub's file API. Failures carry .status (0 = could not reach GitHub).
+const API='https://api.github.com';
+async function github(token,path,options={}){
+ let res;
+ try{res=await fetch(API+path,{...options,cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}})}
+ catch{throw Object.assign(Error('GitHub could not be reached. Check your internet connection.'),{status:0})}
+ if(res.ok)return res.json();
+ const text={401:'The GitHub key has expired or been removed. Run the setup page again with a new key.',
+  403:'GitHub refused the request. The key may lack “Contents: Read and write” permission, or GitHub may be busy.',
+  404:'The private repository or its schedule file was not found, or the key has no access to it.',
+  409:'The schedule changed on GitHub in the meantime.'}[res.status]||'GitHub reported a problem (error '+res.status+').';
+ throw Object.assign(Error(text),{status:res.status});
+}
+const filePath=s=>'/repos/'+encodeURIComponent(s.owner)+'/'+encodeURIComponent(s.repo)+'/contents/schedule.json';
+function checkSchedule(text){
+ let d;try{d=JSON.parse(text)}catch{throw Error('The schedule file is not readable.')}
+ if(d?.version!==1||!d.years||!Object.keys(d.years).length||!['people','times','courses'].every(k=>Array.isArray(d[k]))||!d.base||!d.rules||!Object.values(d.years).every(v=>Array.isArray(v?.rows)&&v.loads&&Array.isArray(v.dismissed)))throw Error('The schedule file is not a Scheduler backup.');
+ return JSON.stringify(d);
+}
+async function readSchedule(s){const f=await github(s.token,filePath(s));return {sha:f.sha,text:checkSchedule(new TextDecoder().decode(unb64(f.content)))}}
+async function writeSchedule(s,text,sha,message){
+ const content=b64(new TextEncoder().encode(JSON.stringify(JSON.parse(text),null,2)+'\n'));
+ return (await github(s.token,filePath(s),{method:'PUT',body:JSON.stringify({message,content,...(sha?{sha}:{})})})).content.sha;
+}
+
+const el=s=>document.querySelector(s);
+let vault,secrets,sha,synced,latest,app,timer,saving=false,blocked=false,leaving=false;
+
+// "Remember on this computer" keeps an unlocking key the browser won't reveal, never the password itself
+function keyStore(mode,run){return new Promise((ok,no)=>{const open=indexedDB.open('scheduler-unlock',1);open.onupgradeneeded=()=>open.result.createObjectStore('keys');open.onerror=()=>no(open.error);open.onsuccess=()=>{const d=open.result,t=d.transaction('keys',mode),q=run(t.objectStore('keys'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}})}
+// GitHub Pages sites of one account share browser storage, so entries are filed under this page's address
+const slot=location.pathname.replace(/index\.html$/,'');
+const remembered=()=>keyStore('readonly',s=>s.get(slot)).catch(()=>null);
+const remember=key=>keyStore('readwrite',s=>s.put(key,slot)).catch(()=>{});
+const forget=()=>keyStore('readwrite',s=>s.delete(slot)).catch(()=>{});
+
+function status(text,retry){const s=el('#cloudstatus');s.textContent=text;s.classList.toggle('problem',!!retry);if(retry){const b=document.createElement('button');b.textContent='Try again';b.onclick=()=>{clearTimeout(timer);push()};s.append(b)}}
+const dirty=()=>latest!==synced;
+function changed(text){latest=text;if(blocked)return;clearTimeout(timer);if(!dirty()){if(!saving)status('Saved');return}status('Saving…');timer=setTimeout(push,1000)}
+async function push(){
+ if(saving||blocked||!dirty())return;
+ saving=true;status('Saving…');
+ const sending=latest;
+ try{
+  try{sha=await writeSchedule(secrets,sending,sha,'Update schedule')}
+  catch(e){
+   if(e.status!==409)throw e;
+   // Refused as out of date. If GitHub holds what we last saw, or what we just sent, nobody else is involved.
+   const now=await readSchedule(secrets);
+   if(now.text===sending)sha=now.sha;
+   else if(now.text===synced)sha=await writeSchedule(secrets,sending,now.sha,'Update schedule');
+   else{conflict();return}
+  }
+  synced=sending;
+  status('Saved');
+ }catch(e){status('Not saved. '+e.message,true);clearTimeout(timer);timer=setTimeout(push,30000)}
+ finally{saving=false}
+ if(synced===sending&&dirty())changed(latest);
+}
+function conflict(){
+ blocked=true;status('Not saved');
+ const d=el('#cloudconflict');
+ d.oncancel=e=>e.preventDefault();
+ el('#conflictmine').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(JSON.parse(latest),null,2)],{type:'application/json'}));a.href=url;a.download='My-unsaved-schedule.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
+ el('#conflictload').onclick=async()=>{try{const now=await readSchedule(secrets);sha=now.sha;synced=latest=now.text;blocked=false;d.close();el('#dialog').close();app.replace(now.text);status('Saved')}catch(e){el('#conflicterror').textContent=e.message}};
+ el('#conflicterror').textContent='';d.showModal();
+}
+// Pick up colleagues' saves while this page is idle
+async function refresh(){
+ const idle=()=>app&&!saving&&!blocked&&!dirty()&&!app.busy();
+ if(document.hidden||!idle())return;
+ const before=sha;
+ try{const now=await readSchedule(secrets);if(now.sha===before||sha!==before||!idle())return;sha=now.sha;if(now.text!==synced){synced=latest=now.text;app.replace(now.text);status('Updated with a newer version')}}catch{}
+}
+async function lock(){
+ if(dirty()&&!confirm('Your latest change is not saved yet. Lock anyway and lose it?'))return;
+ leaving=true;await forget();location.reload();
+}
+window.addEventListener('beforeunload',e=>{if(app&&dirty()&&!leaving){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty()){clearTimeout(timer);push()}}else refresh()});
+window.addEventListener('focus',refresh);
+window.addEventListener('online',()=>{if(dirty())push()});
+
+function start(now){
+ sha=now.sha;synced=latest=now.text;
+ window.schedulerCloud={text:now.text,changed,lock,attach(a){app=a}};
+ el('#gate').remove();document.body.classList.remove('locked');
+ const s=document.createElement('script');s.textContent=el('#appcode').textContent;document.body.append(s);
+ status('Saved');setInterval(refresh,60000);
+}
+const say=t=>el('#gatemessage').textContent=t;
+async function init(){
+ const form=el('#gate'),button=form.querySelector('button'),busy=on=>{button.disabled=on;button.textContent=on?'Opening…':'Open'};
+ form.onsubmit=async e=>{
+  e.preventDefault();busy(true);say('');
+  try{
+   if(!vault)await loadVault();
+   const key=await passwordKey(el('#password').value,unb64(vault.salt),vault.iterations);
+   try{secrets=await openVault(vault,key)}catch{say('That password did not work.');el('#password').select();return}
+   const now=await readSchedule(secrets);
+   if(el('#remember').checked)await remember(key);
+   start(now);
+  }catch(err){say(err.message)}finally{busy(false)}
+ };
+ try{
+  if(!window.isSecureContext||!crypto.subtle)throw Error('This page needs a secure (https) address.');
+  await loadVault();
+  const key=await remembered();
+  if(key){busy(true);try{secrets=await openVault(vault,key)}catch{await forget();return}start(await readSchedule(secrets))}
+ }catch(err){say(err.message)}finally{busy(false)}
+}
+async function loadVault(){
+ let r;try{r=await fetch('vault.json',{cache:'no-store'})}catch{throw Error('The page could not finish loading. Check your internet connection.')}
+ if(!r.ok)throw Error('Setup is not finished: vault.json has not been uploaded next to this page.');
+ vault=await r.json();
+}
+init();
+})();
+</script></body></html>
